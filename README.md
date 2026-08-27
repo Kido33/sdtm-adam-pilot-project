@@ -28,8 +28,8 @@ SMOTE, Focal Loss(γ=3,4), Class Weight 조정 등 다층 전략 적용
 
 ## 📊 데이터셋
 
-### MIMIC-IV v2.2
-- **출처**: [PhysioNet](https://physionet.org/content/mimiciv/2.2/)
+### MIMIC-IV v3.1
+- **출처**: [PhysioNet](https://physionet.org/content/mimiciv/3.1/)
 - **규모**: Beth Israel Deaconess Medical Center ICU 환자 약 38만 건 (2008-2019)
 - **접근**: PhysioNet 계정 + CITI Human Research 교육 이수 필수
 - **라이선스**: PhysioNet Credentialed Health Data License 1.5.0
