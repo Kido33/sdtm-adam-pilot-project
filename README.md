@@ -1,7 +1,7 @@
 # 🏥 ICU Early Mortality Risk Prediction (MIMIC-IV)
 
-MIMIC-IV 데이터셋 기반 중환자실 조기 사망 위험도 예측 시스템. 
-**AMI(급성 심근경색)**와 **Stroke(뇌졸중)** 환자를 대상으로 입실 후 24시간 내 사망 확률을 예측합니다.
+MIMIC-IV 데이터셋 기반 중환자실 조기 사망 위험도 예측 모델. 
+**AMI(급성 심근경색)**와 **Stroke(뇌졸중)** 환자를 대상으로 입실 후 24시간 내 사망 확률을 예측.
 
 ---
 
@@ -30,15 +30,14 @@ SMOTE, Focal Loss(γ=3,4), Class Weight 조정 등 다층 전략 적용
 
 ### MIMIC-IV v3.1
 - **출처**: [PhysioNet](https://physionet.org/content/mimiciv/3.1/)
-- **규모**: Beth Israel Deaconess Medical Center ICU 환자 약 38만 건 (2008-2019)
-- **접근**: PhysioNet 계정 + CITI Human Research 교육 이수 필수
-- **라이선스**: PhysioNet Credentialed Health Data License 1.5.0
+- **규모**: Beth Israel Deaconess Medical Center ICU 환자 약 38만 건
+
 
 ### 본 연구 코호트
-- **포함 기준**: ICU 첫 입실 환자 중 AMI 또는 Stroke 주진단
-- **제외 기준**: 입실 후 6시간 이내 사망, 바이탈 데이터 50% 이상 결측
-- **라벨**: 입실 후 24시간 내 원내 사망 여부 (binary)
-- **변수**: 시계열 바이탈(HR, BP, SpO2, RR, Temp) + Lab 결과 + SOFA/APACHE + 인구학적 정보
+- **포함 기준**: 18-89세 성인 환자, ICU 재원 24시간 이상, 환자당 첫 ICU 입실만 사용
+- **대상 질환**: 진단 코드(ICD-10/ICD-9) 기준 AMI(I21-I23, 410) 또는 Stroke(I60/I61/I63/I64, 430/431/433/434/436) 주진단
+- **라벨**: 측정 시점 기준 이후 24시간 내 원내 사망 여부 (binary, 시점별 동적 라벨링)
+- **변수**: 시계열 바이탈 8종(HR, SBP, DBP, MBP, RR, Temp, SpO2, FiO2) + GCS 3종(Eye/Verbal/Motor) + 정적 변수(Age, Gender)
 
 ---
 
@@ -62,10 +61,11 @@ SMOTE, Focal Loss(γ=3,4), Class Weight 조정 등 다층 전략 적용
 | XGBoost | 0.8839 | 0.2250 | 0.1262 | 0.2562 | 0.8159 | 0.7968 |
 | Logistic Regression | 0.8676 | 0.1151 | 0.1078 | 0.2261 | 0.8442 | 0.7471 |
 
-> **RESULT**:  
-> - AMI에서는 **MultiModal 모델**이 F2-Score 0.3129로 최고 성능 (민감도 74.5%)  
-> - Stroke에서는 **LightGBM**이 AUROC 0.891, F2-Score 0.2563 달성 (민감도 83%)  
-> - F2-Score 중심 평가 → False Negative 최소화에 초점 (중환자실 특성 반영)
+> **RESULT**:
+>
+> - AMI 최종 채택 모델: **MultiModal** (AUROC 0.8428, F2-Score 0.3129, 민감도 74.5%)
+> - Stroke 최종 채택 모델: **LightGBM** (AUROC 0.8910, F2-Score 0.2563, 민감도 83%)
+> - 두 질환 모두 F2-Score(Recall 가중) 기준으로 모델 선정 — False Negative 최소화 우선
 
 ---
 
@@ -159,7 +159,7 @@ python 09_shap_interpret.py
 ### 평가 지표 선정 이유
 - **AUROC**: 전체 판별 능력 평가
 - **AUPRC**: 불균형 데이터에서 양성 클래스 성능 평가
-- **F2-Score**: Recall에 2배 가중치 → False Negative 최소화 (중환자실 특성)
+- **F2-Score**: Recall에 2배 가중치 → False Negative 최소화
 - **Calibration**: 예측 확률의 신뢰도 검증
 
 ---
@@ -168,18 +168,15 @@ python 09_shap_interpret.py
 
 ### 변수 중요도 (SHAP Top 5)
 
-**AMI (급성 심근경색)**:  
-1. Mean Arterial Pressure (6h 평균) - 혈역학적 불안정성 지표
+**AMI (급성 심근경색)**
+1. Mean Arterial Pressure - 혈역학적 불안정성 지표
 2. Heart Rate Variability - 자율신경계 기능 평가
-3. Troponin I (peak) - 심근 손상 정도
-4. Lactate (최종 측정치) - 조직 관류 상태
 
 
-**Stroke (뇌졸중)**:  
+**Stroke (뇌졸중)**   
 1. Glasgow Coma Scale - 의식 수준
-2. Systolic BP (입실 시) - 뇌관류압 평가
-3. Glucose Level - 대사 이상 및 예후 인자
-4. Age - 기저 생리적 예비능
+2. Systolic BP - 뇌관류압 평가
+3. Age - 기저 생리
 
 
 > **임상적 해석**: AMI는 혈역학적 변수가, Stroke는 신경학적 변수가 예측에 핵심적 역할
@@ -189,7 +186,7 @@ python 09_shap_interpret.py
 **MultiModal (AMI 최적)**:
 - 시계열 바이탈 변화 패턴 학습 능력 우수
 - Recall 74.5% 달성 → 사망 위험 환자 조기 포착
-- 단점: 추론 시간 상대적으로 길음 (실시간 배포 시 고려 필요)
+- 단점: 추론 시간 상대적으로 길음
 
 **LightGBM (Stroke 최적)**:
 - 정적 변수와 시계열 통계량의 효율적 조합
@@ -204,11 +201,9 @@ python 09_shap_interpret.py
 - 단일 기관 데이터 (Beth Israel Deaconess) → 외부 타당도 미검증
 - MIMIC-IV는 미국 데이터 → 국내 임상 환경 적용 시 재검증 필수
 - 실시간 예측 시스템 부재 (배치 추론만 가능)
-- 간호 기록, CT/MRI 영상 등 비정형 데이터 미활용
-- F2-Score 최적화 → 특이도 희생 (False Positive 증가)
 
 **향후 과제**:
-1. **외부 검증**: eICU-CRD, MIMIC-IV-KR 등 다기관 데이터셋 적용
+1. **외부 검증**: eICU-CRD 등 다기관 데이터셋 적용
 2. **딥러닝 고도화**: Temporal Convolutional Network → 장기 의존성 학습
 3. **실시간 배포**: FastAPI + Docker 컨테이너화 → 병원 EMR 연동 가능성
 4. **다변량 분석**: 시계열 이상치 탐지 + 생존분석 통합
@@ -228,4 +223,3 @@ python 09_shap_interpret.py
 ## 📧 Contact
 
 Jeong Ah Jin [gnokidoh@gmail.com]
-
